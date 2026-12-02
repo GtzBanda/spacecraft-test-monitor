@@ -1,3 +1,5 @@
+import random
+
 import streamlit as st
 import pandas as pd
 from datetime import datetime
@@ -12,12 +14,67 @@ st.set_page_config(
     layout="wide"
 )
 
+
 # ---------- Automatic Refresh ----------
 
 st_autorefresh(
     interval=5000,
     key="telemetry_refresh"
 )
+
+
+# ---------- Session State ----------
+
+if "telemetry_history" not in st.session_state:
+    st.session_state.telemetry_history = []
+
+if "previous_telemetry" not in st.session_state:
+    st.session_state.previous_telemetry = None
+
+if "previous_status" not in st.session_state:
+    st.session_state.previous_status = None
+
+if "event_log" not in st.session_state:
+    st.session_state.event_log = []
+
+# Generate the background stars only once.
+# This prevents the stars from changing position every time
+# the dashboard refreshes.
+if "background_stars" not in st.session_state:
+    stars = []
+
+    for _ in range(70):
+        stars.append({
+            "left": random.uniform(1, 99),
+            "top": random.uniform(2, 98),
+            "size": random.uniform(1, 2.5),
+            "opacity": random.uniform(0.15, 0.55),
+            "duration": random.uniform(2.5, 7.5),
+            "delay": random.uniform(0, 7.5)
+        })
+
+    st.session_state.background_stars = stars
+
+
+# ---------- Background Stars ----------
+
+star_html = ""
+
+for star in st.session_state.background_stars:
+    star_html += f"""
+        <span
+            class="background-star"
+            style="
+                left: {star['left']}%;
+                top: {star['top']}%;
+                width: {star['size']}px;
+                height: {star['size']}px;
+                opacity: {star['opacity']};
+                animation-duration: {star['duration']}s;
+                animation-delay: -{star['delay']}s;
+            "
+        ></span>
+    """
 
 
 # ---------- Styling ----------
@@ -38,9 +95,10 @@ st.markdown("""
             #0b0f14;
     }
 
-    /* Subtle star field */
-    .stApp::before {
-        content: "";
+
+    /* ---------- Random Star Field ---------- */
+
+    .star-field {
         position: fixed;
         top: 0;
         left: 0;
@@ -48,31 +106,35 @@ st.markdown("""
         height: 100%;
         pointer-events: none;
         z-index: 0;
-
-        background-image:
-            radial-gradient(
-                circle,
-                rgba(255,255,255,0.22) 1px,
-                transparent 1px
-            ),
-            radial-gradient(
-                circle,
-                rgba(120,180,255,0.16) 1px,
-                transparent 1px
-            );
-
-        background-size:
-            110px 110px,
-            170px 170px;
-
-        background-position:
-            20px 30px,
-            80px 70px;
-
-        opacity: 0.35;
+        overflow: hidden;
     }
 
+    .background-star {
+        position: absolute;
+        display: block;
+        background: rgba(210, 225, 240, 0.9);
+        border-radius: 50%;
+
+        animation-name: starBlink;
+        animation-timing-function: ease-in-out;
+        animation-iteration-count: infinite;
+    }
+
+    @keyframes starBlink {
+        0%, 100% {
+            opacity: 0.15;
+            transform: scale(1);
+        }
+
+        50% {
+            opacity: 0.75;
+            transform: scale(1.35);
+        }
+    }
+
+
     /* Keep Streamlit content above background */
+
     .main .block-container {
         position: relative;
         z-index: 1;
@@ -81,18 +143,66 @@ st.markdown("""
 
     /* ---------- Header ---------- */
 
-    .mission-title {
-        font-size: 2.7rem;
+    .mission-header {
+        position: relative;
+        padding: 20px 0 26px 0;
+    }
+
+    .mission-classification {
+        color: #657687;
+        font-size: 0.68rem;
         font-weight: 700;
-        color: #f5f7fa;
-        letter-spacing: -0.02em;
-        margin-bottom: 6px;
+        letter-spacing: 0.28em;
+        margin-bottom: 10px;
+        text-transform: uppercase;
+    }
+
+    .mission-title {
+        font-size: 3.2rem;
+        font-weight: 800;
+        line-height: 1.05;
+
+        background: linear-gradient(
+            90deg,
+            #ffffff 0%,
+            #e8edf2 55%,
+            #aebdca 100%
+        );
+
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+
+        letter-spacing: -0.035em;
+
+        text-shadow:
+            0 0 28px rgba(120, 180, 255, 0.08);
+
+        margin-bottom: 12px;
+    }
+
+    .mission-accent {
+        width: 150px;
+        height: 3px;
+
+        background: linear-gradient(
+            90deg,
+            #4fa3ff 0%,
+            #2e6d9e 65%,
+            transparent 100%
+        );
+
+        border-radius: 3px;
+
+        margin-bottom: 14px;
+
+        box-shadow:
+            0 0 12px rgba(79, 163, 255, 0.35);
     }
 
     .mission-subtitle {
         color: #8f9ba6;
-        font-size: 0.9rem;
-        letter-spacing: 0.16em;
+        font-size: 0.82rem;
+        letter-spacing: 0.18em;
         font-weight: 600;
     }
 
@@ -116,6 +226,7 @@ st.markdown("""
     .satellite {
         font-size: 3rem;
         opacity: 0.75;
+
         filter: drop-shadow(
             0 0 10px rgba(100, 170, 255, 0.25)
         );
@@ -130,7 +241,9 @@ st.markdown("""
         border-radius: 10px;
         padding: 22px;
         min-height: 155px;
-        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+
+        box-shadow:
+            0 4px 20px rgba(0, 0, 0, 0.15);
     }
 
     .telemetry-label {
@@ -204,19 +317,13 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
-# ---------- Session State ----------
+# ---------- Render Background ----------
 
-if "telemetry_history" not in st.session_state:
-    st.session_state.telemetry_history = []
-
-if "previous_telemetry" not in st.session_state:
-    st.session_state.previous_telemetry = None
-
-if "previous_status" not in st.session_state:
-    st.session_state.previous_status = None
-
-if "event_log" not in st.session_state:
-    st.session_state.event_log = []
+st.html(f"""
+<div class="star-field">
+    {star_html}
+</div>
+""")
 
 
 # ---------- Generate Telemetry ----------
@@ -260,36 +367,47 @@ st.session_state.event_log = st.session_state.event_log[:10]
 # ---------- Header ----------
 
 st.html("""
-<div style="
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 12px 0 22px 0;
-">
-
-    <div>
-        <div class="mission-title">
-            SPACECRAFT MONITORING CONSOLE
-        </div>
-
-        <div class="mission-subtitle">
-            MISSION CONTROL / TELEMETRY MONITORING
-        </div>
-    </div>
+<div class="mission-header">
 
     <div style="
         display: flex;
+        justify-content: space-between;
         align-items: center;
-        gap: 25px;
     ">
 
-        <div class="mission-status">
-            <span class="mission-status-dot"></span>
-            SYSTEM ONLINE
+        <div>
+
+            <div class="mission-classification">
+                FLIGHT SYSTEMS // TEST & MONITORING
+            </div>
+
+            <div class="mission-title">
+                SPACECRAFT MONITORING CONSOLE
+            </div>
+
+            <div class="mission-accent"></div>
+
+            <div class="mission-subtitle">
+                MISSION CONTROL / TELEMETRY MONITORING
+            </div>
+
         </div>
 
-        <div class="satellite">
-            🛰️
+        <div style="
+            display: flex;
+            align-items: center;
+            gap: 25px;
+        ">
+
+            <div class="mission-status">
+                <span class="mission-status-dot"></span>
+                SYSTEM ONLINE
+            </div>
+
+            <div class="satellite">
+                🛰️
+            </div>
+
         </div>
 
     </div>
